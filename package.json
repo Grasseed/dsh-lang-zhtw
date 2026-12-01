@@ -15,6 +15,10 @@
     "type": "git",
     "url": "git+https://github.com/Grasseed/dsh-lang-zhtw.git"
   },
+  "homepage": "https://github.com/Grasseed/dsh-lang-zhtw#readme",
+  "bugs": {
+    "url": "https://github.com/Grasseed/dsh-lang-zhtw/issues"
+  },
   "author": "Grasseed",
   "devDependencies": {
     "opencc-js": "^1.3.1"

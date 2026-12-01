@@ -11,11 +11,19 @@
 
 ## 安裝
 
-### 即將可用：npm 安裝與更新按鈕
+### npm 安裝（推薦，支援一鍵更新）
 
-本包計畫發佈到 npm。發佈後在 DSH 外掛頁「新增外掛」輸入 `dsh-lang-zhtw` 即可安裝，之後每次發佈新版，外掛頁會出現「可更新」按鈕，點一下即更新。
+在 DSH Desktop：側欄 **外掛／插件** → **新增外掛** → 直接輸入 `dsh-lang-zhtw` 安裝。之後有新版時，外掛頁會出現「可更新」按鈕，點一下即可更新。
 
-### Desktop 應用程式
+安裝完成後，打開 **設定 → 一般 → 語言**，選擇 **繁體中文（台灣）**。
+
+開源 CLI（`npx @deepseek-ai/dsh`）也可直接安裝：
+
+```sh
+dsh plugin --profile web add dsh-lang-zhtw
+```
+
+### 從 Git 倉庫安裝（備選）
 
 1. `git clone https://github.com/Grasseed/dsh-lang-zhtw`
 2. 在 DSH Desktop：側欄 **外掛／插件** → **新增外掛** → 選擇 clone 下來的資料夾（或直接填 Git 倉庫地址 `https://github.com/Grasseed/dsh-lang-zhtw.git`）。
@@ -23,7 +31,7 @@
 
 從 Git 安裝的後續更新：先解除安裝、再重新安裝同一個地址（會抓最新 main）。
 
-### 開源 CLI（`npx @deepseek-ai/dsh`）
+開源 CLI 從 Git 安裝：
 
 ```sh
 dsh plugin --profile web add github:Grasseed/dsh-lang-zhtw

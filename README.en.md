@@ -11,11 +11,19 @@ It registers **繁體中文（台灣）** in the client language selector by con
 
 ## Install
 
-### Coming soon: npm install with an Update button
+### Install from npm (recommended, with one-click updates)
 
-This pack is planned for npm publication. Once published, type `dsh-lang-zhtw` in the DSH Plugins page under "Add plugin" to install it; future releases then show an "Update" button in the plugins page.
+In DSH Desktop: sidebar **Plugins** → **Add plugin** → enter `dsh-lang-zhtw`. Future releases will show an "Update" button right in the Plugins page.
 
-### Desktop app
+After installing, open **Settings → General → Language** and choose **繁體中文（台灣）**.
+
+With the open-source CLI (`npx @deepseek-ai/dsh`):
+
+```sh
+dsh plugin --profile web add dsh-lang-zhtw
+```
+
+### Install from Git (alternative)
 
 1. `git clone https://github.com/Grasseed/dsh-lang-zhtw`
 2. In DSH Desktop: sidebar **Plugins** → **Add plugin** → point at the cloned folder (or paste the Git repo URL `https://github.com/Grasseed/dsh-lang-zhtw.git`).
@@ -23,7 +31,7 @@ This pack is planned for npm publication. Once published, type `dsh-lang-zhtw` i
 
 To update a Git-installed copy later: uninstall, then install the same URL again (it pulls the latest main).
 
-### Open-source CLI (`npx @deepseek-ai/dsh`)
+With the open-source CLI from Git:
 
 ```sh
 dsh plugin --profile web add github:Grasseed/dsh-lang-zhtw
