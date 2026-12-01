@@ -6,7 +6,7 @@ A Traditional Chinese (Taiwan) language pack for [DeepSeek Harness](https://gith
 
 It registers **繁體中文（台灣）** in the client language selector by converting the Simplified Chinese UI dictionaries that ship with DSH, using [OpenCC](https://github.com/BYVoid/OpenCC) (`s2twp`: characters plus Taiwan phrasing) and a small TW-usage polish table. Anything not covered falls back to the built-in Simplified dictionary automatically — installing this pack never breaks anything.
 
-- Current coverage: **72 namespaces / 2,832 strings** extracted from the shipped UI dictionaries of DSH 0.2.2-rc.5, plus **517 plugin-card display strings** (see "Plugin card display text" below).
+- Current coverage: **72 namespaces / 3,258 strings** extracted from the shipped UI dictionaries of DSH 0.2.2-rc.5, plus **517 plugin-card display strings** (see "Plugin card display text" below).
 - Pure language pack: one client module, no Host services, no build step required at runtime.
 
 ## Install

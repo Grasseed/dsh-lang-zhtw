@@ -5,10 +5,15 @@
 // back to Simplified per the language-pack design. A full re-extract via
 // tools/extract-dicts4.mjs mis-resolves many register sites in readable lib
 // bundles, so this tool instead follows the *source convention* those bundles
-// preserve: each locale module declares `export const NS = '<ns>'` immediately
-// before its `export const zh = {…}`. We pair a zh literal only with an NS
-// declaration that is physically adjacent (small distance), then gate each
-// harvested dictionary through two trust checks:
+// preserve. Two shapes are seen:
+//   A) `export const NS = '<ns>'` immediately before `export const zh = {…}`.
+//   B) a single `const NS = \`<ns>\`` and a single `const zh = {…}` anywhere in
+//      the file, applied via `locale.register(NS, {zh,en,…})`.
+// With one declaration of each the pairing is unambiguous, so A's adjacency
+// distance is not required (B is harvested regardless of distance); a file with
+// more than one NS or zh still needs the proximity, since distance is what makes
+// the pairing safe. Each harvested dictionary is then gated through two trust
+// checks:
 //   (a) most of its keys already live under that namespace in the plugin, or
 //   (b) none of its keys live anywhere in the plugin (brand-new module).
 // Dictionaries failing both checks are mispairing artifacts and are dropped.
@@ -52,18 +57,56 @@ function evalLiteral(text) {
   try { return new Function('return (' + text + ');')(); } catch { return null; }
 }
 
+function decodeJs(raw) {
+  let out = '';
+  for (let i = 0; i < raw.length; i++) {
+    const c = raw[i];
+    if (c !== '\\') { out += c; continue; }
+    const n = raw[++i];
+    switch (n) {
+      case 'n': out += '\n'; break;
+      case 'r': out += '\r'; break;
+      case 't': out += '\t'; break;
+      case '0': out += '\0'; break;
+      case '\\': out += '\\'; break;
+      case '`': out += '`'; break;
+      case '"': out += '"'; break;
+      case "'": out += "'"; break;
+      case '\n': break; // line-continuation inside string
+      default: out += '\\' + n;
+    }
+  }
+  return out;
+}
+
 function pairsFromText(text) {
+  // Match `key:` followed by a string in any of the three JS quote styles.
+  // Used when evalLiteral fails (dictionary references identifiers such as
+  // shared EXAMPLE constants). Trust-gates elsewhere prevent cross-namespace
+  // pollution; values with `${...}` interpolation are skipped.
+  const KEY = /(?:"((?:[^"\\]|\\[\s\S])*)"|'((?:[^'\\]|\\[\s\S])*)'|([A-Za-z_$][\w$]*))/.source;
+  const VAL = /(?:"((?:[^"\\]|\\[\s\S])*)"|'((?:[^'\\]|\\[\s\S])*)'|`((?:[^`\\]|\\[\s\S])*)`)/.source;
+  const re = new RegExp(KEY + String.raw`\s*:\s*` + VAL, 'g');
   const out = {};
-  for (const m of text.matchAll(/(?:"([^"\\\n]+)"|([A-Za-z_$][\w$]*))\s*:\s*"((?:[^"\\]|\\.)*)"/g)) {
-    const key = m[1] ?? m[2];
-    let val;
-    try { val = JSON.parse('"' + m[3] + '"'); } catch { continue; }
-    if (key && /[一-鿿]/.test(val)) out[key] = val;
+  for (const m of text.matchAll(re)) {
+    const key = m[1] ?? m[2] ?? m[3];
+    const rawVal = m[4] ?? m[5] ?? m[6];
+    if (rawVal == null) continue;
+    const val = decodeJs(rawVal);
+    if (!key || val.includes('${')) continue;
+    if (!/[一-鿿]/.test(val)) continue;
+    out[key] = val;
   }
   return Object.keys(out).length ? out : null;
 }
 
 // ---------- harvest via adjacent NS/zh pairs ----------
+// Convention A (older readable bundles): `const NS = '<ns>'` physically close to
+// `const zh = {…}`.
+// Convention B (newer compact bundles): a single `const NS = `ns`` plus a single
+// `const zh={…}` anywhere in the file, registered via register(NS, {zh,en,…}).
+// A file with exactly one of each needs no proximity; multiple declarations still
+// require the adjacency distance, otherwise pairing is ambiguous and unsafe.
 function walk(dir, acc = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     if (e.name === 'node_modules' && dir !== ROOT) continue;
@@ -74,13 +117,16 @@ function walk(dir, acc = []) {
   return acc;
 }
 
-const harvested = []; // { ns, dict, dist, file }
+const harvested = []; // { ns, dict, dist, relaxed, file }
 for (const f of walk(ROOT)) {
   const src = fs.readFileSync(f, 'utf8');
   if (!src.includes('const NS') || !src.includes('const zh')) continue;
-  const nsDecls = [...src.matchAll(/(?:export\s+)?const\s+NS\s*=\s*(['"])([a-z][A-Za-z0-9._-]*)\1/g)]
+  const nsDecls = [...src.matchAll(/(?:export\s+)?const\s+NS\s*=\s*(['"`])([a-z][A-Za-z0-9._-]*)\1/g)]
     .map((m) => ({ at: m.index, end: m.index + m[0].length, ns: m[2] }));
-  for (const m of src.matchAll(/(?:export\s+)?const\s+zh\s*=\s*/g)) {
+  if (!nsDecls.length) continue;
+  const zhDecls = [...src.matchAll(/(?:export\s+)?const\s+zh\s*=\s*/g)];
+  const relaxed = nsDecls.length === 1 && zhDecls.length === 1;
+  for (const m of zhDecls) {
     let at = m.index + m[0].length;
     while (/\s/.test(src[at] ?? 'x')) at++;
     while (src.startsWith('/*', at)) {
@@ -90,15 +136,26 @@ for (const f of walk(ROOT)) {
       while (/\s/.test(src[at])) at++;
     }
     if (src[at] !== '{') continue;
-    const decl = nsDecls.filter((d) => d.end <= m.index).pop();
-    if (!decl) continue;
-    const dist = m.index - decl.end;
-    if (dist > MAX_DIST) continue;
+    let ns;
+    let dist;
+    if (relaxed) {
+      // Exactly one NS and one zh in the file: unambiguous, so declaration order
+      // does not matter (compact bundles often define the dictionaries before the
+      // namespace constant). The trust-gates below still decide acceptance.
+      ns = nsDecls[0].ns;
+      dist = 0;
+    } else {
+      const decl = nsDecls.filter((d) => d.end <= m.index).pop();
+      if (!decl) continue;
+      dist = m.index - decl.end;
+      if (dist > MAX_DIST) continue;
+      ns = decl.ns;
+    }
     const lit = scanLiteral(src, at);
     if (!lit) continue;
     let val = evalLiteral(lit.text) ?? pairsFromText(lit.text);
     if (!val || typeof val !== 'object' || Array.isArray(val)) continue;
-    harvested.push({ ns: decl.ns, dict: val, dist, file: f });
+    harvested.push({ ns, dict: val, dist, relaxed, file: f });
   }
 }
 console.log(`harvest: zh-dict-pairs=${harvested.length}`);
@@ -125,7 +182,7 @@ for (const h of harvested) {
   const sameNsCovered = Object.keys(h.dict).filter((k) => k in sameNs);
   const foreignLocs = new Set(pluginCovered.flatMap((k) => [...pluginKeyLoc.get(k)]).filter((ns) => ns !== h.ns));
   const isNewModule = pluginCovered.length === 0;
-  const trusted = sameNsCovered.length >= 5 || (isNewModule && h.dist <= 400);
+  const trusted = sameNsCovered.length >= 5 || (isNewModule && (h.dist <= 400 || h.relaxed));
   const verdict = trusted ? 'accept' : 'reject';
   const mustHere = must.filter((k) => k in h.dict);
   console.log(`[${verdict}] ns=${h.ns} keys=${Object.keys(h.dict).length} sameNsCovered=${sameNsCovered.length} foreignNs=[${[...foreignLocs].join(',')}] dist=${h.dist}${mustHere.length ? ' *DRIFT* ' + mustHere.join(',') : ''}  ${path.relative(ROOT, h.file)}`);
