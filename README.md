@@ -68,6 +68,8 @@ node tools/extract-dicts4.mjs /tmp/dsh-asar-x/dsh
 node tools/build-plugin.mjs
 # 4. (optional) regenerate the plugin card display META_TABLE
 node tools/extract-meta-overrides.mjs /tmp/dsh-asar-x/dsh
+# 5. (optional) top up whole namespaces absent from the pack (paired register(ns,{en,zh}) sites)
+node tools/extract-ns-registers.mjs /tmp/dsh-asar-x/dsh
 ```
 
 ## License

@@ -67,6 +67,8 @@ node tools/extract-dicts4.mjs /tmp/dsh-asar-x/dsh
 node tools/build-plugin.mjs
 # 4.（選用）重新生成外掛卡片顯示文字的 META_TABLE
 node tools/extract-meta-overrides.mjs /tmp/dsh-asar-x/dsh
+# 5.（選用）補齊「整包缺失」的命名空間（register(ns,{en,zh}) 成對結構）
+node tools/extract-ns-registers.mjs /tmp/dsh-asar-x/dsh
 ```
 
 ## 授權
